@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>そらレーダー</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+:root{--bg:#0b1220;--panel:rgba(14,22,38,.92);--line:#24324a;--ink:#e8eef7;--dim:#93a3b8;--acc:#ffd23f;--safe-t:env(safe-area-inset-top);--safe-b:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit;color:inherit}
+#map{position:fixed;inset:0;background:#0a1626}
+.leaflet-container{background:#0a1626;font:inherit}
+.dark-tiles .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
+.leaflet-control-attribution{background:rgba(10,18,32,.7)!important;color:#7d8ca3!important;font-size:10px}
+.leaflet-control-attribution a{color:#9fb4d0!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* 上部バー */
+#top{position:fixed;left:0;right:0;top:0;z-index:1000;padding:calc(var(--safe-t) + 8px) 12px 8px;display:flex;align-items:center;gap:10px;background:linear-gradient(#0b1220ee,#0b122000)}
+#top h1{margin:0;font-size:17px;font-weight:700;letter-spacing:.02em}
+#status{display:flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;background:#16233a;font-size:12px;color:var(--dim)}
+#status i{width:8px;height:8px;border-radius:50%;background:#667}
+#status.live i{background:#3ddc84;box-shadow:0 0 8px #3ddc84}
+#status.demo i{background:#b48cff}
+#status.off i{background:#ff6b6b}
+#count{margin-left:auto;font-size:12px;color:var(--dim)}
+
+/* 右のボタン群 */
+#fabs{position:fixed;right:12px;top:calc(var(--safe-t) + 64px);z-index:1000;display:flex;flex-direction:column;gap:10px}
+.fab{width:48px;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(8px)}
+.fab svg{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fab[hidden]{display:none}
+.fab.on{background:var(--acc);border-color:var(--acc)}
+.fab.on svg{stroke:#1a1300}
+.fab:focus-visible,.chip:focus-visible,.btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* 機体アイコン */
+.plane{width:28px;height:28px;margin:-14px 0 0 -14px;position:relative}
+.plane svg{width:28px;height:28px;display:block;transition:transform .9s linear;filter:drop-shadow(0 1px 2px #000a)}
+.plane b{position:absolute;left:26px;top:4px;white-space:nowrap;font:600 10.5px/1.2 system-ui;color:#dfe8f5;text-shadow:0 0 3px #000,0 0 3px #000;display:none;pointer-events:none}
+.plane b small{display:block;font-weight:400;color:#9fb0c6}
+.labels .plane b{display:block}
+.plane.sel svg{filter:drop-shadow(0 0 6px #fff)}
+.plane.stale{opacity:.4}
+.me{width:44px;height:44px;margin:-22px 0 0 -22px}
+.me svg{width:44px;height:44px;filter:drop-shadow(0 0 8px var(--acc))}
+.me::before{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--acc);animation:ping 2s infinite;opacity:0}
+@keyframes ping{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.4);opacity:0}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<header id="top">
+  <h1>そらレーダー</h1>
+  <span id="status"><i></i><span id="statusText">準備中</span></span>
+  <span id="count"></span>
+</header>
+
+<nav id="fabs">
+  <button class="fab" id="btnMe" aria-label="自機モード（GPS）" title="自機モード（GPS）">
+    <svg viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="5"/></svg></button>
+  <button class="fab" id="btnFollow" aria-label="自機を追いかける" title="自機を追いかける">
+    <svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></svg></button>
+  <button class="fab" id="btnFilter" aria-label="航空会社で絞り込み" title="航空会社で絞り込み">
+    <svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></button>
+  <button class="fab" id="btnSet" aria-label="設定" title="設定">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg></button>
+</nav>
+
+<style>
+/* 下のカテゴリ切り替え */
+#chips{position:fixed;left:0;right:0;bottom:0;z-index:1000;padding:8px 12px calc(var(--safe-b) + 10px);display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;background:linear-gradient(#0b122000,#0b1220f0 40%)}
+#chips::-webkit-scrollbar{display:none}
+.chip{flex:none;display:flex;align-items:center;gap:7px;min-height:40px;padding:0 13px;border-radius:99px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:13.5px;white-space:nowrap}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.chip em{font-style:normal;color:var(--dim);font-size:12px}
+.chip[aria-pressed=false]{opacity:.42}
+.chip[aria-pressed=false] i{background:transparent;border:2px solid var(--c)}
+</style>
+<div id="chips" role="toolbar" aria-label="種類で表示切り替え"></div>
+
+<style>
+/* 下から出るパネル（機体情報 / 自機HUD） */
+.card{position:fixed;left:12px;right:12px;bottom:calc(var(--safe-b) + 66px);z-index:1001;max-width:460px;margin:0 auto;padding:14px 16px;border-radius:18px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);display:none}
+.card.show{display:block}
+.card h2{margin:0;font-size:20px;line-height:1.15;display:flex;align-items:center;gap:8px}
+.card h2 i{width:12px;height:12px;border-radius:50%;flex:none}
+.card .sub{color:var(--dim);font-size:13px;margin-top:2px}
+.card .x{position:absolute;right:8px;top:8px;width:40px;height:40px;border:0;background:none;color:var(--dim);font-size:22px;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;margin-top:12px}
+.grid div{font-size:11.5px;color:var(--dim)}
+.grid b{display:block;font-size:19px;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+.grid b small{font-size:12px;font-weight:400;color:var(--dim)}
+.prog{height:6px;border-radius:9px;background:#22304a;margin-top:12px;overflow:hidden}
+.prog span{display:block;height:100%;background:var(--acc);width:0}
+.row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#16233a;cursor:pointer;font-size:13.5px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#1a1300;font-weight:600}
+#hud{border-color:#5a4b12}
+#hud h2{color:var(--acc)}
+.note{font-size:12px;color:var(--dim);margin-top:8px}
+.route{margin-top:8px;font-size:14px}
+.route b{font-size:16px}
+.route span{color:var(--acc);margin:0 4px}
+.route em{font-style:normal;font-size:11px;padding:1px 6px;border-radius:6px;background:#2a3550;color:var(--dim)}
+.route small{color:var(--dim)}
+#replay{border-color:#5a6a8a}
+#replay input[type=range]{width:100%;margin-top:12px;accent-color:#fff;height:28px}
+#altLegend{position:fixed;left:12px;bottom:calc(var(--safe-b) + 62px);z-index:999;font-size:11px;color:var(--dim);display:flex;align-items:center;gap:6px}
+#altLegend i{display:block;width:150px;height:8px;border-radius:4px;background:linear-gradient(90deg,hsl(20 85% 60%),hsl(142 85% 60%),hsl(205 85% 60%),hsl(255 85% 60%),hsl(300 85% 60%))}
+#altLegend[hidden]{display:none}
+.rec{display:block;width:100%;text-align:start;padding:12px 14px;margin-top:8px;border-radius:14px;border:1px solid var(--line);background:#16233a;cursor:pointer}
+.rec b{display:block;font-size:15px}
+.rec span{font-size:12.5px;color:var(--dim)}
+</style>
+<section class="card" id="info" aria-live="polite">
+  <button class="x" data-close="info" aria-label="閉じる">×</button>
+  <h2><i id="iDot"></i><span id="iTitle"></span></h2>
+  <div class="sub" id="iSub"></div>
+  <div class="route" id="iRoute"></div>
+  <div class="grid" id="iGrid"></div>
+  <div class="row"><button class="btn" id="iRide">この便に乗ってる</button></div>
+</section>
+
+<section class="card" id="hud" aria-live="polite">
+  <button class="x" data-close="hud" aria-label="閉じる">×</button>
+  <h2 id="hTitle">自機モード</h2>
+  <div class="sub" id="hSub">GPSを待っています…</div>
+  <div class="grid" id="hGrid"></div>
+  <div class="prog"><span id="hProg"></span></div>
+  <div class="note" id="hNote"></div>
+</section>
+
+<section class="card" id="replay" aria-live="polite">
+  <h2 id="rTitle">フライト記録</h2>
+  <div class="grid" id="rGrid"></div>
+  <input type="range" id="rSlider" aria-label="時刻を動かす">
+  <div class="row">
+    <button class="btn pri" id="rPlay">再生</button>
+    <select class="btn" id="rSpeed" aria-label="再生の速さ"><option value="60">60倍</option><option value="300" selected>300倍</option><option value="1200">1200倍</option></select>
+    <button class="btn" id="rGpx">GPXで保存</button>
+    <button class="btn" id="rDel">この記録を消す</button>
+    <button class="btn" id="rClose">閉じる</button>
+  </div>
+</section>
+
+<div id="altLegend" hidden>0<i></i>40,000ft</div>
+
+<style>
+/* 設定・絞り込みシート */
+.sheet{position:fixed;inset:auto 0 0 0;z-index:1002;max-height:82vh;overflow:auto;padding:18px 18px calc(var(--safe-b) + 20px);background:#0f1829;border-top:1px solid var(--line);border-radius:22px 22px 0 0;transform:translateY(105%);transition:transform .25s ease;max-width:640px;margin:0 auto}
+.sheet.show{transform:none}
+.sheet h3{margin:0 0 4px;font-size:18px}
+.sheet h4{margin:18px 0 8px;font-size:13px;color:var(--dim);font-weight:600}
+.sheet label{display:flex;align-items:center;gap:10px;min-height:40px}
+.sheet select,.sheet input[type=search]{width:100%;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:#16233a;font-size:16px}
+.sheet input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.al{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0 12px}
+.al label{font-size:13.5px;min-height:36px}
+.al label span{color:var(--dim);font-size:11.5px}
+.sheet .x{position:sticky;float:right;top:0;width:44px;height:44px;margin:-8px -8px 0 0;border:0;border-radius:12px;background:#16233a;color:var(--ink);font-size:22px;cursor:pointer}
+#fileWarn{position:fixed;left:12px;right:12px;top:calc(var(--safe-t) + 52px);z-index:1003;max-width:520px;margin:0 auto;padding:12px 14px;border-radius:14px;background:#3a2a06;border:1px solid #8a6a12;font-size:13.5px}
+#fileWarn .btn{display:block;margin-top:8px}
+#fileWarn[hidden]{display:none}
+#scrim{position:fixed;inset:0;z-index:1001;background:#0008;display:none}
+#scrim.show{display:block}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:6px 0;border-bottom:1px solid #1c2840}
+.kv span:last-child{color:var(--dim);text-align:right}
+</style>
+<div id="scrim"></div>
+<div id="fileWarn" hidden>ファイルを直接開いています。ライブの機体・詳しい地図・オフライン保存は、<b>http(s)で開く</b>と動きます（READMEの「動かし方」参照）。デモとGPSはこのままでも動きます。<button class="btn" onclick="this.parentNode.hidden=true">OK</button></div>
+
+<section class="sheet" id="filterSheet" aria-label="航空会社で絞り込み">
+  <button class="x shut" aria-label="閉じる">×</button>
+  <h3>航空会社で絞り込み</h3>
+  <input type="search" id="q" placeholder="便名・航空会社で探す（例: JAL123, ピーチ）" aria-label="検索">
+  <div id="alList"></div>
+  <div class="row"><button class="btn" id="allOn">全部オン</button><button class="btn" id="jpOnly">日本の会社だけ</button><button class="btn" id="lccOnly">LCCだけ</button></div>
+</section>
+
+<section class="sheet" id="recSheet" aria-label="フライト記録">
+  <button class="x shut" aria-label="閉じる">×</button>
+  <h3>フライト記録</h3>
+  <p class="note">自機モードの航跡です。1時間以上あいたところで別のフライトに分けています。</p>
+  <div id="recList"></div>
+</section>
+
+<section class="sheet" id="setSheet" aria-label="設定">
+  <button class="x shut" aria-label="閉じる">×</button>
+  <h3>設定</h3>
+  <h4>乗る便（自機モードで残り距離と到着予想を出します）</h4>
+  <div class="two">
+    <select id="from" aria-label="出発空港"></select>
+    <select id="to" aria-label="到着空港"></select>
+  </div>
+  <label><input type="checkbox" id="simGps"> GPSをシミュレーション（地上でのテスト用・30倍速）</label>
+  <h4>機体データ</h4>
+  <select id="src" aria-label="データ元">
+    <option value="adsblol">adsb.lol（無料・キー不要）</option>
+    <option value="airplaneslive">airplanes.live（無料・キー不要）</option>
+    <option value="adsbfi">adsb.fi（無料・キー不要）</option>
+    <option value="demo">デモ（ダミーの機体）</option>
+  </select>
+  <div class="two" style="margin-top:8px">
+    <input type="search" id="proxy" placeholder="中継のURL（例: https://〜.workers.dev）" aria-label="中継のURL" autocomplete="off" spellcheck="false">
+    <button class="btn" id="proxySave">中継を保存</button>
+  </div>
+  <div class="row"><button class="btn" id="testSrc">接続テスト</button></div>
+  <div id="srcTest"></div>
+  <label><input type="checkbox" id="labels"> 便名と高度を常に表示</label>
+  <select id="colorBy" aria-label="機体の色分け">
+    <option value="cat">色分け: 航空会社の種類</option>
+    <option value="alt">色分け: 高度</option>
+  </select>
+  <h4>地図</h4>
+  <select id="base" aria-label="背景の地図">
+    <option value="none">内蔵地図のみ（海岸線・空港）</option>
+    <option value="osm">OpenStreetMap</option>
+    <option value="groad">Google 地図</option>
+    <option value="gsat">Google 航空写真</option>
+    <option value="ghyb">Google 航空写真＋地名</option>
+    <option value="gter">Google 地形</option>
+  </select>
+  <div class="two" style="margin-top:8px">
+    <input type="search" id="gkey" placeholder="GoogleマップのAPIキー" aria-label="GoogleマップのAPIキー" autocomplete="off" spellcheck="false">
+    <button class="btn" id="gkeySave">キーを保存</button>
+  </div>
+  <p class="note" id="mapNote"></p>
+  <label><input type="checkbox" id="dark"> 地図を暗くする</label>
+  <h4>オフライン準備</h4>
+  <div id="offInfo"></div>
+  <div class="row"><button class="btn" id="openRec">フライト記録を見る</button></div>
+  <p class="note">機体データ: adsb.lol / airplanes.live / adsb.fi（ADS-B受信ボランティアの公開データ） 地図: © OpenStreetMap contributors、Natural Earth、Google　ルート推定: adsb.lol</p>
+</section>
+
+<script src="lib/leaflet.js"></script>
+<script src="lib/Leaflet.GoogleMutant.js"></script>
+<script src="airlines.js"></script>
+<script src="airports.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
