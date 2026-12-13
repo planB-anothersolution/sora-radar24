@@ -8,8 +8,9 @@ const ALLOW_ORIGINS = [];
 const UPSTREAM = {
   adsblol: 'https://api.adsb.lol',
   adsbfi: 'https://opendata.adsb.fi/api',
+  adsbdb: 'https://api.adsbdb.com',
 };
-const ALLOWED = ['v2/', 'api/0/routeset'];
+const ALLOWED = ['v2/', 'api/0/routeset', 'v0/callsign/'];
 
 export default {
   async fetch(req) {

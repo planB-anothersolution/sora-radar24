@@ -13,8 +13,9 @@ PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
 UPSTREAM = {
     'adsblol': 'https://api.adsb.lol',
     'adsbfi': 'https://opendata.adsb.fi/api',
+    'adsbdb': 'https://api.adsbdb.com',
 }
-ALLOWED = ('v2/', 'api/0/routeset')        # 中継してよいパスだけ
+ALLOWED = ('v2/', 'api/0/routeset', 'v0/callsign/')        # 中継してよいパスだけ
 UA = 'sora-radar/0.5 (personal flight map)'
 TIMEOUT = 7
 
