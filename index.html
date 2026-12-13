@@ -206,9 +206,9 @@ button,select,input{font:inherit;color:inherit}
   <label><input type="checkbox" id="simGps"> GPSをシミュレーション（地上でのテスト用・30倍速）</label>
   <h4>機体データ</h4>
   <select id="src" aria-label="データ元">
-    <option value="adsblol">adsb.lol（無料・キー不要）</option>
-    <option value="airplaneslive">airplanes.live（無料・キー不要）</option>
-    <option value="adsbfi">adsb.fi（無料・キー不要）</option>
+    <option value="auto">自動（adsb.fi → だめなら adsb.lol）</option>
+    <option value="adsbfi">adsb.fi だけ</option>
+    <option value="adsblol">adsb.lol だけ</option>
     <option value="demo">デモ（ダミーの機体）</option>
   </select>
   <div class="two" style="margin-top:8px">
@@ -240,7 +240,7 @@ button,select,input{font:inherit;color:inherit}
   <h4>オフライン準備</h4>
   <div id="offInfo"></div>
   <div class="row"><button class="btn" id="openRec">フライト記録を見る</button></div>
-  <p class="note">機体データ: adsb.lol / airplanes.live / adsb.fi（ADS-B受信ボランティアの公開データ） 地図: © OpenStreetMap contributors、Natural Earth、Google　ルート推定: adsb.lol</p>
+  <p class="note">機体データ: adsb.fi / adsb.lol（ADS-B受信ボランティアの公開データ） 地図: © OpenStreetMap contributors、Natural Earth、Google　ルート推定: adsb.lol</p>
 </section>
 
 <script src="lib/leaflet.js"></script>

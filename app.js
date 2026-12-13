@@ -1,4 +1,4 @@
-/* そらレーダー v0.5 — 本体 */
+/* そらレーダー v0.6 — 本体 */
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
@@ -12,10 +12,11 @@ const CAT = Object.fromEntries(CATEGORIES.map(c => [c.id, c]));
 const APT = Object.fromEntries(AIRPORTS.map(a => [a[0], { code: a[0], name: a[1], lat: a[2], lon: a[3] }]));
 
 /* ---------- 設定 ---------- */
-const S = Object.assign({ proxy: '', src: 'adsblol', interval: 10, labels: false, base: 'osm', gkey: '', colorBy: 'cat', dark: true,
+const S = Object.assign({ proxy: '', src: 'auto', interval: 10, labels: false, base: 'osm', gkey: '', colorBy: 'cat', dark: true,
   from: 'HND', to: 'FUK', sim: false, cats: {}, off: {} }, store.get('settings', {}));
 if (S.tiles === false && !store.get('migrated', false)) S.base = 'none';
 store.set('migrated', true); delete S.tiles;
+if (!store.get('m6', false)) { if (S.src !== 'demo') S.src = 'auto'; store.set('m6', true); }   // v0.6: 自動切り替えを標準に
 const save = () => store.set('settings', S);
 const IS_FILE = location.protocol === 'file:';   // ファイルを直接開いた状態（OSM・ライブ・オフライン保存が動かない）
 
@@ -191,10 +192,9 @@ function tick() {
 /* ---------- データ取得 ---------- */
 // 各データ元は、ブラウザからの直接取得を断っているため「中継」を通す。
 // 中継URLの決め方：設定に入れたURL → 同じサーバーの /proxy（server.py で開いた時） → 直接（たぶん失敗）
-const UPSTREAM = { adsblol: 'https://api.adsb.lol', airplaneslive: 'https://api.airplanes.live', adsbfi: 'https://opendata.adsb.fi/api' };
+const UPSTREAM = { adsbfi: 'https://opendata.adsb.fi/api', adsblol: 'https://api.adsb.lol' };   // airplanes.live は無料では403のため外した
 const PATHS = {
   adsblol: (lat, lon, nm) => `/v2/lat/${lat}/lon/${lon}/dist/${nm}`,
-  airplaneslive: (lat, lon, nm) => `/v2/point/${lat}/${lon}/${nm}`,
   adsbfi: (lat, lon, nm) => `/v2/lat/${lat}/lon/${lon}/dist/${nm}`,
 };
 let autoProxy = '';
@@ -209,7 +209,8 @@ async function detectProxy() {               // server.py で開いていれば 
     if (r.ok && (await r.text()).trim() === 'ok') autoProxy = new URL('proxy', location.href).href;
   } catch {}
 }
-let fetchTimer = null, lastOk = 0;
+let fetchTimer = null, lastOk = 0, lastSrc = 'adsbfi';
+const SRC_NAME = { adsbfi: 'adsb.fi', adsblol: 'adsb.lol' };
 
 async function refresh() {
   clearTimeout(fetchTimer);
@@ -223,12 +224,20 @@ async function refresh() {
     if (S.src === 'demo') list = demoTraffic(now);
     else {
       if (!navigator.onLine) throw new Error('offline');
-      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 12000);
-      const r = await fetch(SOURCES[S.src](center.lat.toFixed(3), center.lon.toFixed(3), nm), { signal: ctl.signal, cache: 'no-store' });
-      clearTimeout(to);
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const j = await r.json();
-      list = j.ac || j.aircraft || [];
+      // 自動：前回うまくいった方 → もう一方、の順に試す（1つあたり最大6秒）
+      const order = S.src === 'auto' ? [lastSrc, ...Object.keys(PATHS).filter(k => k !== lastSrc)] : [S.src];
+      let err;
+      for (const src of order) {
+        try {
+          const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), S.src === 'auto' ? 6000 : 12000);
+          const r = await fetch(SOURCES[src](center.lat.toFixed(3), center.lon.toFixed(3), nm), { signal: ctl.signal, cache: 'no-store' });
+          clearTimeout(to);
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const j = await r.json();
+          list = j.ac || j.aircraft || []; lastSrc = src; break;
+        } catch (e) { err = e; }
+      }
+      if (!list) throw err;
     }
     const seen = new Set();
     for (const ac of list) {
@@ -240,7 +249,7 @@ async function refresh() {
       if (!seen.has(p.hex) && distKm(center, p.cur || p) < nm * 1.852 * 0.95) removePlane(p.hex);
     }
     lastOk = now;
-    setStatus(S.src === 'demo' ? 'demo' : 'live', S.src === 'demo' ? 'デモ' : 'ライブ');
+    setStatus(S.src === 'demo' ? 'demo' : 'live', S.src === 'demo' ? 'デモ' : `ライブ · ${SRC_NAME[lastSrc]}`);
   } catch (e) {
     const off = !navigator.onLine || e.message === 'offline';
     setStatus('off', off ? 'オフライン・推定位置' : reason(e));

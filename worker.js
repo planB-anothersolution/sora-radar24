@@ -7,7 +7,6 @@ const ALLOW_ORIGINS = [];
 
 const UPSTREAM = {
   adsblol: 'https://api.adsb.lol',
-  airplaneslive: 'https://api.airplanes.live',
   adsbfi: 'https://opendata.adsb.fi/api',
 };
 const ALLOWED = ['v2/', 'api/0/routeset'];

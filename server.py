@@ -12,7 +12,6 @@ import http.server, json, os, shutil, ssl, subprocess, sys, urllib.request, urll
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
 UPSTREAM = {
     'adsblol': 'https://api.adsb.lol',
-    'airplaneslive': 'https://api.airplanes.live',
     'adsbfi': 'https://opendata.adsb.fi/api',
 }
 ALLOWED = ('v2/', 'api/0/routeset')        # 中継してよいパスだけ
