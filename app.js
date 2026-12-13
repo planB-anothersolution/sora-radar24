@@ -1,4 +1,4 @@
-/* そらレーダー24 v1.0 — 本体 */
+/* そらレーダー24 v1.1 — 本体 */
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
@@ -16,7 +16,7 @@ const S = Object.assign({ proxy: '', src: 'auto', interval: 10, labels: false, b
   from: 'HND', to: 'FUK', sim: false, cats: {}, off: {} }, store.get('settings', {}));
 if (S.tiles === false && !store.get('migrated', false)) S.base = 'none';
 store.set('migrated', true); delete S.tiles;
-if (!store.get('m6', false)) { if (S.src !== 'demo') S.src = 'auto'; store.set('m6', true); }   // v1.0: 自動切り替えを標準に
+if (!store.get('m6', false)) { if (S.src !== 'demo') S.src = 'auto'; store.set('m6', true); }   // v1.1: 自動切り替えを標準に
 const save = () => store.set('settings', S);
 const IS_FILE = location.protocol === 'file:';   // ファイルを直接開いた状態（OSM・ライブ・オフライン保存が動かない）
 
@@ -830,7 +830,7 @@ me.last = store.get('last', null);
 renderChips(); renderAirlines(); applyMapStyle(); drawRoute(); repaint();
 window.addEventListener('pagehide', () => store.set('trail', me.trail));
 if (IS_FILE) $('fileWarn').hidden = false;
-$('ver').textContent = 'そらレーダー24 v1.0';
+$('ver').textContent = 'そらレーダー24 v1.1';
 map.getContainer().classList.toggle('showapt', map.getZoom() >= 7);
 setInterval(tick, 1000);
 detectProxy().then(refresh);
