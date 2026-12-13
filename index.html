@@ -16,7 +16,8 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 button,select,input{font:inherit;color:inherit}
-#map{position:fixed;inset:0;background:#0a1626}
+/* --gap: iPhoneのホーム画面アプリで、画面の下端までページが届かない不具合の分（app.jsで測って入れる） */
+#map{position:fixed;inset:0;bottom:calc(0px - var(--gap,0px));background:#0a1626}
 .leaflet-container{background:#0a1626;font:inherit}
 .dark-tiles .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
 .leaflet-control-attribution{background:rgba(10,18,32,.7)!important;color:#7d8ca3!important;font-size:10px}
@@ -80,7 +81,7 @@ button,select,input{font:inherit;color:inherit}
 
 <style>
 /* 下のカテゴリ切り替え */
-#chips{position:fixed;left:0;right:0;bottom:0;z-index:1000;padding:8px 12px var(--pad-b);display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;background:linear-gradient(#0b122000,#0b122088)}   /* 下端は地図が透けて見えるように */
+#chips{position:fixed;left:0;right:0;bottom:calc(0px - var(--gap,0px));z-index:1000;padding:8px 12px var(--pad-b);display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;background:linear-gradient(#0b122000,#0b122088)}   /* 下端は地図が透けて見えるように */
 #chips::-webkit-scrollbar{display:none}
 .chip{flex:none;display:flex;align-items:center;gap:7px;min-height:40px;padding:0 13px;border-radius:99px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:13.5px;white-space:nowrap}
 .chip i{width:10px;height:10px;border-radius:50%;background:var(--c)}
@@ -92,7 +93,7 @@ button,select,input{font:inherit;color:inherit}
 
 <style>
 /* 下から出るパネル（機体情報 / 自機HUD） */
-.card{position:fixed;left:12px;right:12px;bottom:calc(var(--pad-b) + 56px);z-index:1001;max-width:460px;margin:0 auto;padding:14px 16px;border-radius:18px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);display:none}
+.card{position:fixed;left:12px;right:12px;bottom:calc(var(--pad-b) + 56px - var(--gap,0px));z-index:1001;max-width:460px;margin:0 auto;padding:14px 16px;border-radius:18px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);display:none}
 .card.show{display:block}
 .card h2{margin:0;font-size:20px;line-height:1.15;display:flex;align-items:center;gap:8px}
 .card h2 i{width:12px;height:12px;border-radius:50%;flex:none}
@@ -119,7 +120,7 @@ button,select,input{font:inherit;color:inherit}
 .route small{color:var(--dim)}
 #replay{border-color:#5a6a8a}
 #replay input[type=range]{width:100%;margin-top:12px;accent-color:#fff;height:28px}
-#altLegend{position:fixed;left:12px;bottom:calc(var(--pad-b) + 54px);z-index:999;font-size:11px;color:var(--dim);display:flex;align-items:center;gap:6px}
+#altLegend{position:fixed;left:12px;bottom:calc(var(--pad-b) + 54px - var(--gap,0px));z-index:999;font-size:11px;color:var(--dim);display:flex;align-items:center;gap:6px}
 #altLegend i{display:block;width:150px;height:8px;border-radius:4px;background:linear-gradient(90deg,hsl(20 85% 60%),hsl(142 85% 60%),hsl(205 85% 60%),hsl(255 85% 60%),hsl(300 85% 60%))}
 #altLegend[hidden]{display:none}
 .rec{display:block;width:100%;text-align:start;padding:12px 14px;margin-top:8px;border-radius:14px;border:1px solid var(--line);background:#16233a;cursor:pointer}
