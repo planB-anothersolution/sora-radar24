@@ -1,4 +1,4 @@
-/* そらレーダー v0.6 — 本体 */
+/* そらレーダー v0.7 — 本体 */
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
@@ -16,7 +16,7 @@ const S = Object.assign({ proxy: '', src: 'auto', interval: 10, labels: false, b
   from: 'HND', to: 'FUK', sim: false, cats: {}, off: {} }, store.get('settings', {}));
 if (S.tiles === false && !store.get('migrated', false)) S.base = 'none';
 store.set('migrated', true); delete S.tiles;
-if (!store.get('m6', false)) { if (S.src !== 'demo') S.src = 'auto'; store.set('m6', true); }   // v0.6: 自動切り替えを標準に
+if (!store.get('m6', false)) { if (S.src !== 'demo') S.src = 'auto'; store.set('m6', true); }   // v0.7: 自動切り替えを標準に
 const save = () => store.set('settings', S);
 const IS_FILE = location.protocol === 'file:';   // ファイルを直接開いた状態（OSM・ライブ・オフライン保存が動かない）
 
@@ -287,6 +287,23 @@ async function testSources() {
       if (e.detail) { const d = document.createElement('p'); d.className = 'note'; d.textContent = e.detail; out.appendChild(d); }
     }
   }
+  await testRoute(out);
+}
+async function testRoute(out) {
+  const row = document.createElement('div'); row.className = 'kv';
+  const p = [...planes.values()].find(x => /^[A-Z]{3}\d/.test(x.cs)) || { cs: 'JAL331', lat: 33.6, lon: 130.4 };
+  row.innerHTML = `<span>ルート推定（${esc(p.cs)}）</span><span>試しています…</span>`; out.appendChild(row);
+  const raw = document.createElement('p'); raw.className = 'note'; raw.style.overflowWrap = 'anywhere';
+  try {
+    const { route, why, text } = await fetchRoute(p.cs, p.lat, p.lon);
+    row.lastChild.textContent = route ? `OK ${route.dep.code} → ${route.arr.code}` : `返事あり: ${why}`;
+    row.lastChild.style.color = route ? '#3ddc84' : '#ffb020';
+    raw.textContent = '返事の中身: ' + text.slice(0, 300);
+  } catch (e) {
+    row.lastChild.textContent = 'NG: ' + reason(e); row.lastChild.style.color = '#ff6b6b';
+    raw.textContent = e.detail ? '返事の中身: ' + e.detail : String(e.message || e);
+  }
+  out.appendChild(raw);
 }
 function setStatus(cls, text) { $('status').className = cls; $('statusText').textContent = text; }
 window.addEventListener('online', refresh);
@@ -357,6 +374,29 @@ function aptFrom(x) {                               // APIの空港情報 → {c
   const lat = +(x.lat ?? x.latitude), lon = +(x.lon ?? x.lng ?? x.longitude);
   return { code, name: x.location || x.name || code, lat: isFinite(lat) ? lat : null, lon: isFinite(lon) ? lon : null };
 }
+// ルート推定APIの返事 → {dep, arr} か、わからなかった理由
+function parseRoute(j) {
+  if (typeof j === 'string') { try { j = JSON.parse(j); } catch { return { why: '返事の形式が読めません' }; } }
+  const it = Array.isArray(j) ? j[0] : (j && (j.routes ? j.routes[0] : j));
+  if (!it) return { why: 'データベースにない便です' };
+  let dep, arr;
+  if (Array.isArray(it._airports) && it._airports.length >= 2) {
+    dep = aptFrom(it._airports[0]); arr = aptFrom(it._airports[it._airports.length - 1]);
+  } else {
+    const codes = String(it._airport_codes_iata || it.airport_codes || '').split('-').filter(c => c && c.toLowerCase() !== 'unknown');
+    if (codes.length >= 2) { dep = aptFrom({ iata: codes[0] }); arr = aptFrom({ iata: codes[codes.length - 1] }); }
+  }
+  if (!dep || !arr || !dep.code || !arr.code) return { why: 'データベースにない便です' };
+  return { route: { dep, arr, guess: it.plausible === false || it.plausible === 0, day: today() } };
+}
+async function fetchRoute(cs, lat, lon) {
+  const r = await fetch(apiUrl('adsblol', '/api/0/routeset'), { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ planes: [{ callsign: cs, lat: +lat.toFixed(4), lng: +lon.toFixed(4) }] }) });
+  const text = await r.text();
+  if (!r.ok) { const e = new Error('HTTP ' + r.status); e.detail = text.slice(0, 200); throw e; }
+  return { text, ...parseRoute(text) };
+}
+const routeWhy = {};                                // cs -> わからなかった理由
 async function getRoute(p) {
   if (!p.cs) return null;
   const c = routes[p.cs]; if (c && c.day === today()) return c;
@@ -364,30 +404,21 @@ async function getRoute(p) {
     const d = demo && demo.list.find(x => x.hex === p.hex);
     return d ? { dep: d.a, arr: d.b, guess: false, day: today() } : null;
   }
-  if (routing.has(p.cs) || !navigator.onLine || IS_FILE) return null;
-  routing.add(p.cs);
+  if (IS_FILE || !navigator.onLine) { routeWhy[p.cs] = 'オフラインのため調べられません'; return null; }
+  if (routing.has(p.cs)) return null;
+  routing.add(p.cs); delete routeWhy[p.cs];
   try {
-    const r = await fetch(apiUrl('adsblol', '/api/0/routeset'), { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ planes: [{ callsign: p.cs, lat: p.lat, lng: p.lon }] }) });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    let j = await r.json(); if (typeof j === 'string') j = JSON.parse(j);
-    const it = Array.isArray(j) ? j[0] : j;
-    if (!it) return null;
-    let dep, arr;
-    if (Array.isArray(it._airports) && it._airports.length >= 2) {
-      dep = aptFrom(it._airports[0]); arr = aptFrom(it._airports[it._airports.length - 1]);
-    } else {
-      const codes = String(it._airport_codes_iata || it.airport_codes || '').split('-');
-      if (codes.length >= 2) { dep = aptFrom({ iata: codes[0] }); arr = aptFrom({ iata: codes[codes.length - 1] }); }
-    }
-    if (!dep || !arr || dep.code === 'unknown') return null;
-    const v = { dep, arr, guess: it.plausible === false || it.plausible === 0, day: today() };
-    routes[p.cs] = v;
+    const { route, why } = await fetchRoute(p.cs, p.lat, p.lon);
+    if (!route) { routeWhy[p.cs] = why; return null; }
+    routes[p.cs] = route;
     const keys = Object.keys(routes); if (keys.length > 400) delete routes[keys[0]];
     store.set('routes', routes);
-    return v;
-  } catch (e) { console.warn('route', e); return null; }
-  finally { routing.delete(p.cs); }
+    return route;
+  } catch (e) {
+    console.warn('route', e);
+    routeWhy[p.cs] = '取得できません（' + reason(e) + '）';
+    return null;
+  } finally { routing.delete(p.cs); }
 }
 const selLine = L.polyline([], { weight: 2, opacity: .9, interactive: false });
 const selLine2 = L.polyline([], { weight: 2, opacity: .7, dashArray: '5 7', interactive: false });
@@ -413,7 +444,8 @@ function renderInfo() {
   $('iSub').textContent = [p.cls.name, p.type, p.reg].filter(Boolean).join(' · ');
   const r = selRoute;
   $('iRoute').innerHTML = r ? `<b>${esc(r.dep.code)}</b> ${esc(r.dep.name)} <span>→</span> <b>${esc(r.arr.code)}</b> ${esc(r.arr.name)}${r.guess ? ' <em>推定</em>' : ''}`
-    : p.cs ? '<small>出発地・目的地を調べています…（わからない便もあります）</small>' : '';
+    : !p.cs ? '' : routeWhy[p.cs] ? `<small>出発地・目的地: ${esc(routeWhy[p.cs])}</small>`
+    : '<small>出発地・目的地を調べています…</small>';
   const age = Math.round((Date.now() - p.fixT) / 1000);
   const cells = [
     ['高度', p.ground ? '地上' : p.alt == null ? '—' : Math.round(p.alt).toLocaleString(), p.ground || p.alt == null ? '' : 'ft'],
@@ -757,6 +789,7 @@ me.last = store.get('last', null);
 renderChips(); renderAirlines(); applyMapStyle(); drawRoute(); repaint();
 window.addEventListener('pagehide', () => store.set('trail', me.trail));
 if (IS_FILE) $('fileWarn').hidden = false;
+$('ver').textContent = 'そらレーダー v0.7';
 map.getContainer().classList.toggle('showapt', map.getZoom() >= 7);
 setInterval(tick, 1000);
 detectProxy().then(refresh);
