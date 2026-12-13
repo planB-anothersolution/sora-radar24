@@ -25,13 +25,15 @@ button,select,input{font:inherit;color:inherit}
 
 /* 上部バー */
 #top{position:fixed;left:0;right:0;top:0;z-index:1000;padding:calc(var(--safe-t) + 8px) 12px 8px;display:flex;align-items:center;gap:10px;background:linear-gradient(#0b1220ee,#0b122000)}
-#top h1{margin:0;font-size:17px;font-weight:700;letter-spacing:.02em}
-#status{display:flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;background:#16233a;font-size:12px;color:var(--dim)}
+#top h1{margin:0;font-size:17px;font-weight:700;letter-spacing:.02em;white-space:nowrap;flex:none}
+#status{display:flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;background:#16233a;font-size:12px;color:var(--dim);white-space:nowrap;min-width:0;flex:0 1 auto}
+#status i{flex:none}
+#statusText{overflow:hidden;text-overflow:ellipsis}
 #status i{width:8px;height:8px;border-radius:50%;background:#667}
 #status.live i{background:#3ddc84;box-shadow:0 0 8px #3ddc84}
 #status.demo i{background:#b48cff}
 #status.off i{background:#ff6b6b}
-#count{margin-left:auto;font-size:12px;color:var(--dim)}
+#count{margin-left:auto;font-size:12px;color:var(--dim);white-space:nowrap;flex:none}
 
 /* 右のボタン群 */
 #fabs{position:fixed;right:12px;top:calc(var(--safe-t) + 64px);z-index:1000;display:flex;flex-direction:column;gap:10px}
@@ -96,9 +98,9 @@ button,select,input{font:inherit;color:inherit}
 .card h2 i{width:12px;height:12px;border-radius:50%;flex:none}
 .card .sub{color:var(--dim);font-size:13px;margin-top:2px}
 .card .x{position:absolute;right:8px;top:8px;width:40px;height:40px;border:0;background:none;color:var(--dim);font-size:22px;cursor:pointer}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;margin-top:12px}
-.grid div{font-size:11.5px;color:var(--dim)}
-.grid b{display:block;font-size:19px;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.6em,1fr));gap:10px 12px;margin-top:12px}
+.grid div{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:19px;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
 .grid b small{font-size:12px;font-weight:400;color:var(--dim)}
 .prog{height:6px;border-radius:9px;background:#22304a;margin-top:12px;overflow:hidden}
 .prog span{display:block;height:100%;background:var(--acc);width:0}
@@ -110,7 +112,9 @@ button,select,input{font:inherit;color:inherit}
 .note{font-size:12px;color:var(--dim);margin-top:8px}
 .route{margin-top:8px;font-size:14px}
 .route b{font-size:16px}
-.route span{color:var(--acc);margin:0 4px}
+.route{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+.route .ap{font-style:normal;white-space:nowrap}
+.route span{color:var(--acc)}
 .route em{font-style:normal;font-size:11px;padding:1px 6px;border-radius:6px;background:#2a3550;color:var(--dim)}
 .route small{color:var(--dim)}
 #replay{border-color:#5a6a8a}
@@ -203,7 +207,7 @@ button,select,input{font:inherit;color:inherit}
     <select id="from" aria-label="出発空港"></select>
     <select id="to" aria-label="到着空港"></select>
   </div>
-  <label><input type="checkbox" id="simGps"> GPSをシミュレーション（地上でのテスト用・30倍速）</label>
+  <label><input type="checkbox" id="simGps"> GPSシミュレーション（テスト用）</label>
   <h4>機体データ</h4>
   <select id="src" aria-label="データ元">
     <option value="auto">自動（adsb.fi → だめなら adsb.lol）</option>

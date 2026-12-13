@@ -2,7 +2,7 @@
 
 日本の空を飛ぶ飛行機を地図で見るWebアプリ。**機内モードの空の上でも、自分の乗っている飛行機がGPSで地図の上を動きます。**
 
-**▶ アプリを開く：https://planb-anothersolution.github.io/sora-rader/**
+**▶ アプリを開く：https://planb-anothersolution.github.io/sora-radar24/**
 （スマホならホーム画面に追加すると、アプリのように使えます）
 
 ![実際の画面：九州上空のライブ表示。ANA249 の羽田→福岡と残り距離](docs/live.jpg)

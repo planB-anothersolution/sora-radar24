@@ -1,4 +1,4 @@
-/* そらレーダー24 v0.9 — 本体 */
+/* そらレーダー24 v1.0 — 本体 */
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
@@ -16,7 +16,7 @@ const S = Object.assign({ proxy: '', src: 'auto', interval: 10, labels: false, b
   from: 'HND', to: 'FUK', sim: false, cats: {}, off: {} }, store.get('settings', {}));
 if (S.tiles === false && !store.get('migrated', false)) S.base = 'none';
 store.set('migrated', true); delete S.tiles;
-if (!store.get('m6', false)) { if (S.src !== 'demo') S.src = 'auto'; store.set('m6', true); }   // v0.9: 自動切り替えを標準に
+if (!store.get('m6', false)) { if (S.src !== 'demo') S.src = 'auto'; store.set('m6', true); }   // v1.0: 自動切り替えを標準に
 const save = () => store.set('settings', S);
 const IS_FILE = location.protocol === 'file:';   // ファイルを直接開いた状態（OSM・ライブ・オフライン保存が動かない）
 
@@ -54,8 +54,8 @@ const map = L.map('map', { zoomControl: false, worldCopyJump: true, attributionC
   .setView(store.get('view', [35.6, 137.5]), store.get('zoom', 6));
 map.attributionControl.setPrefix(false);
 map.createPane('land').style.zIndex = 150;          // タイルの下に内蔵地図を敷く
-const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-  { maxZoom: 18, attribution: '© OpenStreetMap contributors' });
+const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',   // crossOrigin: オフライン用に保存できる形で取得するため
+  { maxZoom: 18, crossOrigin: true, attribution: '© OpenStreetMap contributors' });
 // Googleマップ（公式のMaps JavaScript APIをLeafletの下に敷く。電波がない時は内蔵地図が見える）
 const GDARK = [{ elementType: 'geometry', stylers: [{ color: '#14213a' }] }, { elementType: 'labels.text.fill', stylers: [{ color: '#8fa3c0' }] },
   { elementType: 'labels.text.stroke', stylers: [{ color: '#0b1220' }] }, { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0a1626' }] },
@@ -360,7 +360,7 @@ function renderCounts() {
   const n = Object.fromEntries(CATEGORIES.map(c => [c.id, 0])); let shown = 0;
   for (const p of planes.values()) { n[p.cls.cat]++; if (visible(p)) shown++; }
   for (const c of CATEGORIES) { const el = $('n_' + c.id); if (el) el.textContent = n[c.id]; }
-  $('count').textContent = `表示 ${shown} / ${planes.size}機`;
+  $('count').textContent = shown === planes.size ? `${shown}機` : `${shown}/${planes.size}機`;
 }
 
 /* ---------- 機体情報カード ---------- */
@@ -483,7 +483,7 @@ function renderInfo() {
   $('iTitle').textContent = p.cs || p.reg || p.hex.toUpperCase();
   $('iSub').textContent = [p.cls.name, p.type, p.reg].filter(Boolean).join(' · ');
   const r = selRoute;
-  $('iRoute').innerHTML = r ? `<b>${esc(r.dep.code)}</b> ${esc(r.dep.name)} <span>→</span> <b>${esc(r.arr.code)}</b> ${esc(r.arr.name)}${r.guess ? ' <em>推定</em>' : ''}`
+  $('iRoute').innerHTML = r ? `<i class="ap"><b>${esc(r.dep.code)}</b> ${esc(r.dep.name)}</i><span>→</span><i class="ap"><b>${esc(r.arr.code)}</b> ${esc(r.arr.name)}</i>${r.guess ? '<em>推定</em>' : ''}`
     : !p.cs ? '' : routeWhy[p.cs] ? `<small>出発地・目的地: ${esc(routeWhy[p.cs])}</small>`
     : '<small>出発地・目的地を調べています…</small>';
   const age = Math.round((Date.now() - p.fixT) / 1000);
@@ -830,7 +830,7 @@ me.last = store.get('last', null);
 renderChips(); renderAirlines(); applyMapStyle(); drawRoute(); repaint();
 window.addEventListener('pagehide', () => store.set('trail', me.trail));
 if (IS_FILE) $('fileWarn').hidden = false;
-$('ver').textContent = 'そらレーダー24 v0.9';
+$('ver').textContent = 'そらレーダー24 v1.0';
 map.getContainer().classList.toggle('showapt', map.getZoom() >= 7);
 setInterval(tick, 1000);
 detectProxy().then(refresh);
