@@ -1,4 +1,4 @@
-/* そらレーダー24 v1.2 — 本体 */
+/* そらレーダー24 v1.3 — 本体 */
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
@@ -16,7 +16,7 @@ const S = Object.assign({ proxy: '', src: 'auto', interval: 10, labels: false, b
   from: 'HND', to: 'FUK', sim: false, cats: {}, off: {} }, store.get('settings', {}));
 if (S.tiles === false && !store.get('migrated', false)) S.base = 'none';
 store.set('migrated', true); delete S.tiles;
-if (!store.get('m6', false)) { if (S.src !== 'demo') S.src = 'auto'; store.set('m6', true); }   // v1.2: 自動切り替えを標準に
+if (!store.get('m6', false)) { if (S.src !== 'demo') S.src = 'auto'; store.set('m6', true); }   // v1.3: 自動切り替えを標準に
 const save = () => store.set('settings', S);
 const IS_FILE = location.protocol === 'file:';   // ファイルを直接開いた状態（OSM・ライブ・オフライン保存が動かない）
 
@@ -824,24 +824,23 @@ $('rDel').addEventListener('click', () => {
   openSheet('recSheet'); renderRecords();
 });
 
-/* ---------- iPhoneのホーム画面アプリ対策 ----------
-   ホーム画面から開くと、ページの高さが画面より「上の余白分」短くなり、
-   下に黒い帯が残ることがある。足りない分を測って、地図と下のボタンを下端まで伸ばす。
-   （将来iOSで直っても、足りない分が0になるだけなので害はない） */
-function fixStandaloneGap() {
+/* ---------- iPhoneのホーム画面アプリ対策（iOS 26） ----------
+   ホーム画面から開くと、position:fixed の地図やボタンが画面の下端まで描かれず、黒い帯が残る。
+   ページの高さを画面の実寸にして、地図と下のボタンはそのページの下端に置く（CSSの .ios-pwa） */
+function fixIosPwa() {
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-  let gap = 0;
-  if (standalone && /iPhone|iPad/.test(navigator.userAgent)) {
-    const portrait = innerHeight >= innerWidth;
-    const full = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-    gap = Math.max(0, Math.min(80, full - innerHeight));
-  }
-  document.documentElement.style.setProperty('--gap', gap + 'px');
+  if (!standalone || !/iPhone|iPad/.test(navigator.userAgent)) return;
+  const portrait = matchMedia('(orientation: portrait)').matches;
+  const h = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+  const root = document.documentElement;
+  root.classList.add('ios-pwa');
+  root.style.setProperty('--screen-h', h + 'px');
+  scrollTo(0, 0);
   map.invalidateSize();
 }
-addEventListener('resize', fixStandaloneGap);
-addEventListener('orientationchange', () => setTimeout(fixStandaloneGap, 300));
-fixStandaloneGap();
+addEventListener('resize', fixIosPwa);
+addEventListener('orientationchange', () => setTimeout(fixIosPwa, 300));
+fixIosPwa();
 
 /* ---------- 起動 ---------- */
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -849,7 +848,7 @@ me.last = store.get('last', null);
 renderChips(); renderAirlines(); applyMapStyle(); drawRoute(); repaint();
 window.addEventListener('pagehide', () => store.set('trail', me.trail));
 if (IS_FILE) $('fileWarn').hidden = false;
-$('ver').textContent = 'そらレーダー24 v1.2';
+$('ver').textContent = 'そらレーダー24 v1.3';
 map.getContainer().classList.toggle('showapt', map.getZoom() >= 7);
 setInterval(tick, 1000);
 detectProxy().then(refresh);
