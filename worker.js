@@ -1,9 +1,9 @@
-// そらレーダー用の中継（Cloudflare Workers・無料プランで動きます）
+// そらレーダー24用の中継（Cloudflare Workers・無料プランで動きます）
 // 使い方は README の「スマホで使うための中継」を参照。
 //
 // ALLOW_ORIGINS に自分のアプリのURLを入れると、他のサイトからは使えなくなります（おすすめ）。
 // 例: const ALLOW_ORIGINS = ['https://あなた.github.io', 'http://localhost:8000'];
-const ALLOW_ORIGINS = [];
+const ALLOW_ORIGINS = ['https://planb-anothersolution.github.io', 'http://localhost:8000'];
 
 const UPSTREAM = {
   adsblol: 'https://api.adsb.lol',

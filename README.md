@@ -1,69 +1,94 @@
-# そらレーダー v0.8
+# そらレーダー24（sora-radar24）
 
-フライトレーダー24風のWebアプリ（PWA）。
+日本の空を飛ぶ飛行機を地図で見るWebアプリ。**機内モードの空の上でも、自分の乗っている飛行機がGPSで地図の上を動きます。**
+
+**▶ アプリを開く：https://planb-anothersolution.github.io/sora-rader/**
+（スマホならホーム画面に追加すると、アプリのように使えます）
+
+![実際の画面：九州上空のライブ表示。ANA249 の羽田→福岡と残り距離](docs/live.jpg)
 
 ## できること
-- 日本周辺の機体を地図に表示（adsb.fi と adsb.lol を自動で切り替え、キー不要）
-- 下のチップで種類ごとにオンオフ（日本の大手 / 中堅 / LCC / 地域航空 / 海外LCC / 海外 / 貨物 / その他）
-- 絞り込みボタンで航空会社ごとのオンオフ、便名検索、「日本の会社だけ」「LCCだけ」
-- 受信と受信の間は速度と方位から位置を推定して毎秒動かす（電波が切れても動き続ける）
-- 自機モード：スマホのGPSで自分の飛行機を表示。乗る便（出発・到着）を選ぶと残り距離・到着予想
-- オフライン：アプリ本体と内蔵地図（海岸線＋空港）を端末に保存。機内モードでも開ける
-- デモモードとGPSシミュレーション（地上で試せる）
-- v0.3: 背景地図にGoogle（地図／航空写真／ハイブリッド／地形）。電波がない時は内蔵地図が見える
-- v0.3: 機体をタップすると出発地→目的地と残り距離、地図に線（adsb.lolのルート推定。わからない便もある）。「この便に乗ってる」で乗る便の空港も自動設定
-- v0.3: 色分けを「航空会社の種類」と「高度」で切り替え
-- v0.3: フライト記録。自機の航跡をフライトごとに分けて一覧、高度で色付けして早送り再生、GPXで保存
 
-## 動かし方
-GPSとオフライン保存は **https** でないと動きません。
+- **ライブ表示**：日本周辺の機体を地図に表示。受信と受信の間は速度と方位から位置を推定して、毎秒なめらかに動かします
+- **航空会社で絞り込み**：日本の大手／中堅／LCC／地域航空／海外LCC／海外／貨物をワンタップで切り替え。会社ごとのオンオフや便名検索も
+- **出発地・目的地**：機体をタップすると「羽田 → 福岡」と目的地までの距離、地図に経路の線
+- **高度で色分け**：低い＝オレンジ → 緑 → 青 → 高い＝紫
+- **自機モード**：スマホのGPSで自分の飛行機を表示。乗る便を選ぶと残り距離・到着予想。機内モードのままで動きます
+- **フライト記録**：飛んだ航跡をフライトごとに保存。高度で色をつけて早送り再生、GPXで書き出し
+- **オフライン**：アプリ本体と海岸線・空港の地図を端末に保存。電波がなくても起動します
+- **背景の地図**：内蔵地図／OpenStreetMap／Google（地図・航空写真・地形）
 
-### パソコンで試す（中継つき・いちばん簡単）
-    cd skyradar
+![デモ画面：出発地と目的地、高度の色分け、フライト記録、振り返り再生](docs/features.jpg)
+<sub>デモモード（ダミーの機体）での画面</sub>
+
+## しくみ
+
+```mermaid
+flowchart LR
+  phone["スマホ / PC<br>そらレーダー24<br>(GitHub Pages)"]
+  relay["中継<br>(Cloudflare Workers)"]
+  lol["adsb.lol<br>機体の位置"]
+  db["adsbdb.com<br>便の出発・到着"]
+  gps["スマホのGPS<br>(機内でも使える)"]
+  phone -- 10秒ごと --> relay --> lol
+  phone --> db
+  relay --> db
+  gps --> phone
+```
+
+- 機体データを公開しているサービスは、他のサイトのページから直接読むことを許していません。そこで **Cloudflare Workers の中継** が代わりに取りに行きます。中継はこのアプリのページからしか使えないように制限しています
+- 自機の位置はスマホのGPSだけで決まるので、**ネットがなくても動きます**。Service Worker でアプリ本体を端末に保存しているので、機内モードでも起動できます
+- ライブラリは地図の Leaflet だけ。ビルド不要の素のHTML / JavaScriptです
+
+## 使っている技術
+
+HTML / CSS / JavaScript（フレームワークなし）、Leaflet、Service Worker（PWA）、Geolocation API、Cloudflare Workers、GitHub Pages、Python（手元テスト用サーバー）
+
+## 自分で動かす
+
+### パソコンで試す
+
     python3 server.py
-    → http://localhost:8000 を開く
+    → http://localhost:8000
 
-機体データの3サービスは、ブラウザから直接の取得を断っています。server.py が間に入って取りに行くので、これで動きます（自動で検出）。
+server.py はファイルの配信と中継を兼ねています（Python 3 の標準機能だけで動きます）。
 
-### スマホで使う（GitHub Pages）
-1. GitHubに新しいリポジトリを作り、このフォルダの中身をアップロード
-2. Settings → Pages → Branch: main / root → Save
-3. 表示された https://〜.github.io/〜/ をスマホで開き「ホーム画面に追加」
-4. 搭乗前に一度開いておく（これで機内でも開ける）
+### 自分の環境に公開する
+
+1. このリポジトリを fork して、Settings → Pages で main / root を公開
+2. Cloudflare Workers で Worker を作り、`worker.js` を貼り付けてデプロイ。`ALLOW_ORIGINS` を自分の github.io に変える
+3. `app.js` の `DEFAULT_PROXY` を自分の workers.dev のURLに変える（またはアプリの設定画面で入力）
+
+### GoogleマップのAPIキー（使う場合）
+
+Google Cloud で **Maps JavaScript API** を有効にしてAPIキーを作り、「ウェブサイト」の制限に自分のURLを登録します。キーはアプリの設定画面で入力し、各自のブラウザにだけ保存されます（リポジトリには含めません）。
+
+### うまく動かないとき
+
+- 設定 →「接続テスト」で、データ元とルート推定がそれぞれ動いているか確認できます
+- index.html をダブルクリックで開くと（file://）、ライブ表示と詳しい地図は動きません。http(s) で開いてください
 
 ## ファイル
-- server.py … 手元テスト用サーバー（中継つき）
-- worker.js … スマホ用の中継（Cloudflare Workersに貼る）
-- index.html … 画面
-- app.js … 本体
-- airlines.js … 航空会社の分類表（追加はここ）
-- airports.js … 空港一覧
-- sw.js … オフライン保存
-- data/land.json … 内蔵地図（Natural Earth を東アジア範囲で切り出し）
-- lib/ … Leaflet 1.9.4
 
-## スマホで使うための中継（Cloudflare Workers・無料）
-GitHub Pages に置いたアプリからは server.py が使えないので、ネット上に中継を1つ置きます。
+| ファイル | 役割 |
+|---|---|
+| index.html / app.js | 画面と本体 |
+| airlines.js | 航空会社の分類表（追加はここ） |
+| airports.js | 空港の一覧 |
+| sw.js / manifest.webmanifest | オフライン保存とホーム画面用の設定 |
+| worker.js | 中継（Cloudflare Workers に貼る） |
+| server.py | 手元テスト用サーバー（中継つき） |
+| data/land.json | 内蔵地図（Natural Earth から東アジアを切り出し） |
+| lib/ | Leaflet 1.9.4、Leaflet.GridLayer.GoogleMutant |
 
-1. https://dash.cloudflare.com/ に無料登録
-2. 「Workers & Pages」→「作成」→「Worker を作成」→ 名前（例: sora-relay）→「デプロイ」
-3. 「コードを編集」→ 中身を全部消して `worker.js` を貼り付け →「デプロイ」
-4. 表示された `https://sora-relay.〜.workers.dev` をコピー
-5. そらレーダーの設定 → 「中継のURL」に貼って「中継を保存」→ 接続テストで OK が出ればOK
-6. 落ち着いたら worker.js の `ALLOW_ORIGINS` に自分のアプリのURLを入れてデプロイし直す（他人に使われない）
+## データと出典
 
-無料枠は1日10万リクエスト。10秒ごとの更新なら1日つけっぱなしでも約8,600回です。
+- 機体の位置：[adsb.lol](https://adsb.lol)（ODbL）— ADS-B受信ボランティアのネットワーク
+- 便の出発・到着：[adsb.lol](https://adsb.lol)、[adsbdb.com](https://www.adsbdb.com)
+- 地図：© [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors、[Natural Earth](https://www.naturalearthdata.com)、Google
+- 地図ライブラリ：[Leaflet](https://leafletjs.com)
 
-## GoogleマップのAPIキー
-1. https://console.cloud.google.com/ でプロジェクトを作る（請求先アカウントの登録が必要。月の無料枠内なら0円）
-2. 「APIとサービス」→「ライブラリ」→ **Maps JavaScript API** を有効にする
-3. 「認証情報」→「認証情報を作成」→「APIキー」
-4. 作ったキーの「アプリケーションの制限」を **ウェブサイト** にして、使うURLを登録（例: `https://あなた.github.io/*` と `http://localhost:8000/*`）。「APIの制限」は Maps JavaScript API だけにする
-5. そらレーダーの設定 → キーを貼って「キーを保存」→ 背景の地図で Google を選ぶ
+## おことわり
 
-キーはページから見える前提のものなので、4の制限を必ずかけてください（他のサイトで使われるのを防げます）。
-
-## うまく動かないとき
-- **地図が「403 Access blocked」だらけ** … index.html をダブルクリックで開いている（file://）。OpenStreetMapは出どころの分からない読み込みを断るため。http(s)で開けば出ます。v0.2からはfile://のとき自動で詳しい地図を止めます
-- **「ブラウザから取得不可（中継が必要）」** … `python3 -m http.server` ではなく `python3 server.py` で開くか、設定に中継のURLを入れる
-- **「中継につながりません」/「サーバーエラー」** … 設定 → 接続テストで、どのデータ元が生きているか確認して切り替える
+- 個人の趣味のアプリです。Flightradar24 など他のサービスとは関係ありません
+- 位置や出発地・目的地は公開データにもとづく目安です。正確さは保証できません。航空機の運航や安全に関わる判断には使わないでください

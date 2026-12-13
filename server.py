@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""そらレーダー 手元テスト用サーバー（中継つき）
+"""そらレーダー24 手元テスト用サーバー（中継つき）
 
   python3 server.py         → http://localhost:8000
 
@@ -108,5 +108,5 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 if __name__ == '__main__':
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
-    print(f'そらレーダー: http://localhost:{PORT}  （止めるときは Ctrl+C）')
+    print(f'そらレーダー24: http://localhost:{PORT}  （止めるときは Ctrl+C）')
     http.server.ThreadingHTTPServer(('', PORT), Handler).serve_forever()

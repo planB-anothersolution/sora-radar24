@@ -2,7 +2,7 @@
 // ・アプリ本体と内蔵地図は最初に保存 → 電波が無くても開ける
 // ・OpenStreetMapのタイルは「見たものだけ」保存（一括ダウンロードはOSMの利用規約で禁止のため）
 // ・機体データ(API)は保存しない（古い位置を見せないため）
-const APP = 'sr-app-v8';
+const APP = 'sr-app-v9';
 const TILES = 'sr-tiles';
 const MAX_TILES = 3000;
 const SHELL = ['./', 'index.html', 'app.js', 'airlines.js', 'airports.js', 'lib/leaflet.js', 'lib/leaflet.css', 'lib/Leaflet.GoogleMutant.js',

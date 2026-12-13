@@ -1,4 +1,4 @@
-/* そらレーダー v0.8 — 本体 */
+/* そらレーダー24 v0.9 — 本体 */
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
@@ -16,7 +16,7 @@ const S = Object.assign({ proxy: '', src: 'auto', interval: 10, labels: false, b
   from: 'HND', to: 'FUK', sim: false, cats: {}, off: {} }, store.get('settings', {}));
 if (S.tiles === false && !store.get('migrated', false)) S.base = 'none';
 store.set('migrated', true); delete S.tiles;
-if (!store.get('m6', false)) { if (S.src !== 'demo') S.src = 'auto'; store.set('m6', true); }   // v0.8: 自動切り替えを標準に
+if (!store.get('m6', false)) { if (S.src !== 'demo') S.src = 'auto'; store.set('m6', true); }   // v0.9: 自動切り替えを標準に
 const save = () => store.set('settings', S);
 const IS_FILE = location.protocol === 'file:';   // ファイルを直接開いた状態（OSM・ライブ・オフライン保存が動かない）
 
@@ -198,7 +198,9 @@ const PATHS = {
   adsbfi: (lat, lon, nm) => `/v2/lat/${lat}/lon/${lon}/dist/${nm}`,
 };
 let autoProxy = '';
-const proxyBase = () => (S.proxy || autoProxy || '').replace(/\/+$/, '');
+// 公開版の中継（そらレーダー24のページからだけ使える設定）。設定で別の中継を入れればそちらが優先
+const DEFAULT_PROXY = 'https://sora-relay.winactor-anothersolution.workers.dev';
+const proxyBase = () => (S.proxy || autoProxy || (IS_FILE ? '' : DEFAULT_PROXY)).replace(/\/+$/, '');
 const apiUrl = (src, path) => proxyBase() ? `${proxyBase()}/${src}${path}` : UPSTREAM[src] + path;
 const SOURCES = Object.fromEntries(Object.keys(PATHS).map(k => [k, (lat, lon, nm) => apiUrl(k, PATHS[k](lat, lon, nm))]));
 async function detectProxy() {               // server.py で開いていれば /proxy を自動で使う
@@ -623,14 +625,14 @@ setInterval(() => { if (me.on) renderHud(); }, 5000);
 // GPSシミュレーション（出発空港→到着空港を30倍速で飛ぶ）
 function startSim() {
   const a = APT[S.from], b = APT[S.to]; if (!a || !b || a === b) { hudError('設定で出発と到着の空港を選んでください'); return; }
-  const total = distKm(a, b), speedUp = 30; let fr = 0, t0 = Date.now();
+  const total = distKm(a, b), speedUp = 30; let fr = 0, t0 = Date.now(), simT = Date.now();   // simT: 早送りした仮の時計（記録の速度が実際どおりになる）
   me.sim = setInterval(() => {
-    const now = Date.now(), dt = (now - t0) / 1000 * speedUp; t0 = now;
+    const now = Date.now(), dt = (now - t0) / 1000 * speedUp; t0 = now; simT += dt * 1000;
     const edge = Math.min(fr, 1 - fr) * total;
     const kmh = 300 + Math.min(1, edge / 150) * 560;
     fr = Math.min(1, fr + kmh * dt / 3600 / total);
     const p = gcPoint(a, b, fr), n = gcPoint(a, b, Math.min(1, fr + .005));
-    onFix({ t: now, lat: p.lat, lon: p.lon, alt: Math.min(11000, edge * 45), spd: kmh / 3.6, hdg: bearing(p, n), acc: 8, src: 'シミュレーション' });
+    onFix({ t: simT, lat: p.lat, lon: p.lon, alt: Math.min(11000, edge * 45), spd: kmh / 3.6, hdg: bearing(p, n), acc: 8, src: 'シミュレーション' });
     if (fr >= 1) stopSim();
   }, 1000);
 }
@@ -696,6 +698,7 @@ $('dark').addEventListener('change', e => { S.dark = e.target.checked; save(); a
 $('simGps').addEventListener('change', e => { S.sim = e.target.checked; save(); if (me.on) { toggleMe(); toggleMe(); } });
 $('testSrc').addEventListener('click', testSources);
 $('proxy').value = S.proxy;
+$('proxy').placeholder = '中継のURL（空なら標準の中継を使います）';
 $('proxySave').addEventListener('click', () => { S.proxy = $('proxy').value.trim(); save(); testSources(); refresh(); });
 $('openRec').addEventListener('click', () => { closeSheets(); openSheet('recSheet'); renderRecords(); });
 
@@ -827,7 +830,7 @@ me.last = store.get('last', null);
 renderChips(); renderAirlines(); applyMapStyle(); drawRoute(); repaint();
 window.addEventListener('pagehide', () => store.set('trail', me.trail));
 if (IS_FILE) $('fileWarn').hidden = false;
-$('ver').textContent = 'そらレーダー v0.8';
+$('ver').textContent = 'そらレーダー24 v0.9';
 map.getContainer().classList.toggle('showapt', map.getZoom() >= 7);
 setInterval(tick, 1000);
 detectProxy().then(refresh);
